@@ -1,0 +1,40 @@
+/* ==========================================================================
+   src/styles/tokens.css
+   DESIGN TOKENS — Single source of truth for colors, surfaces, & borders.
+   Want to change the whole app's accent color? Edit ONE line here.
+   ========================================================================== */
+
+:root {
+  /* --- Surface & Text Colors (Obsidian Dark Default) --- */
+  --bg: #0A0A0B;
+  --fg: #F4F3EF;
+  --muted: #6F6F78;
+
+  /* --- Structural Borders & Glass HUD Surface --- */
+  --border: rgba(244, 243, 239, 0.16);
+  --border-strong: rgba(244, 243, 239, 0.42);
+  --surface: rgba(12, 12, 15, 0.86);
+
+  /* --- Signal Palette (Acid Chartreuse + Vibrant Purple) --- */
+  --primary: #C8FF00;
+  --accent: #9D4EDD;
+
+  /* --- Typography Tokens --- */
+  --font-sans: 'Space Grotesk', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+/* Archival Bone Light Theme Override (toggled by adding class="light" to <html>) */
+html.light {
+  --bg: #F4F3EF;
+  --fg: #0A0A0B;
+  --muted: #61615C;
+
+  --border: rgba(10, 10, 11, 0.16);
+  --border-strong: rgba(10, 10, 11, 0.45);
+  --surface: rgba(244, 243, 239, 0.90);
+
+  /* Slightly deeper contrast so chartreuse & purple pop on light paper */
+  --primary: #7AA800;
+  --accent: #7B2CBF;
+}
