@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REACTOR // CTRL-CHAOS — Modular Visual Engine</title>
+  <!-- Tailwind CSS utility layer -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonts: Space Grotesk + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap"
+    rel="stylesheet"
+  />
+  <!-- External Modular Stylesheet (imports tokens.css) -->
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body class="flex flex-col h-screen w-screen">
+
+  <!-- TOP CONTROL BAR / MODE SWITCHER -->
+  <header class="relative z-20 flex flex-wrap items-center justify-between border-b hud-border hud-surface px-3 py-2 gap-2">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <span id="status-dot" class="inline-block w-2 h-2 bg-[#C8FF00] pulse-dot"></span>
+        <span class="font-bold tracking-tight text-sm sm:text-base uppercase">REACTOR // CTRL-CHAOS</span>
+      </div>
+      <span class="hidden md:inline-block font-mono text-[10px] tracking-widest px-1.5 py-0.5 border hud-border opacity-70">
+        STREAM: MODULAR-ES6 v1.0
+      </span>
+    </div>
+
+    <nav class="flex items-center border hud-border" aria-label="Visual Engine Switcher">
+      <button data-mode="telemetry" class="mode-btn active font-mono text-[10px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 border-r hud-border transition-colors cursor-pointer whitespace-nowrap">
+        01 // TELEMETRY DECK
+      </button>
+      <button data-mode="physarum" class="mode-btn font-mono text-[10px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 border-r hud-border transition-colors cursor-pointer whitespace-nowrap">
+        02 // PHYSARUM GLITCH
+      </button>
+      <button data-mode="editorial" class="mode-btn font-mono text-[10px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 transition-colors cursor-pointer whitespace-nowrap">
+        03 // ELECTRIC INKBLOTS
+      </button>
+    </nav>
+
+    <div class="flex items-center gap-1.5">
+      <button id="btn-drawer-toggle" class="font-mono text-[10px] sm:text-xs font-semibold px-2.5 py-1.5 border hud-border hover:bg-[#9D4EDD] hover:text-white hover:border-[#9D4EDD] transition-colors cursor-pointer">[CONTROLS]</button>
+      <button id="btn-theme" class="font-mono text-[10px] sm:text-xs font-semibold px-2.5 py-1.5 border hud-border hover:opacity-75 transition-opacity cursor-pointer">BONE / OBSIDIAN</button>
+      <button id="btn-snapshot" class="font-mono text-[10px] sm:text-xs font-semibold px-2.5 py-1.5 border hud-border hover:bg-[#C8FF00] hover:text-black hover:border-[#C8FF00] transition-colors cursor-pointer">PNG ↗</button>
+    </div>
+  </header>
+
+  <!-- MAIN STAGE -->
+  <main class="relative flex-1 w-full h-full overflow-hidden">
+    <canvas id="stage" class="block w-full h-full"></canvas>
+
+    <div class="pointer-events-none fixed top-14 left-3 z-10 font-mono text-[9px] tracking-widest opacity-50 leading-tight">
+      <div>ENGINE_REF: <span id="hud-engine-name">TELEMETRY_DECK_01</span></div>
+      <div>RES: <span id="hud-res">0×0</span> // FPS: <span id="hud-fps">60</span></div>
+    </div>
+
+    <aside id="control-drawer" class="absolute top-0 right-0 z-20 h-full w-72 sm:w-80 border-l hud-border hud-surface flex flex-col justify-between transition-transform duration-200 ease-out">
+      <div class="p-3.5 space-y-4 overflow-y-auto flex-1">
+        <div class="flex items-center justify-between border-b hud-border pb-2">
+          <span class="font-mono text-[11px] font-bold tracking-widest uppercase">Signal Routing</span>
+          <span id="stream-badge" class="font-mono text-[9px] px-1.5 py-0.5 bg-[#C8FF00] text-black font-bold">SIM_ACTIVE</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-play-pause" class="font-mono text-[11px] font-bold py-2 px-2 border hud-border hover:opacity-80 cursor-pointer">PAUSE STREAM</button>
+          <button id="btn-mic" class="font-mono text-[11px] font-bold py-2 px-2 border hud-border hover:border-[#9D4EDD] cursor-pointer">LIVE MIC: OFF</button>
+        </div>
+
+        <button id="btn-shock" class="w-full py-2.5 px-3 bg-[#C8FF00] text-[#0A0A0B] font-mono text-xs font-bold tracking-wider uppercase hover:brightness-110 active:scale-[0.99] transition cursor-pointer flex items-center justify-between">
+          <span>⚡ Trigger Outlier / Shock</span>
+          <span class="text-[10px] opacity-80">[SPACE]</span>
+        </button>
+
+        <div class="space-y-3.5 pt-1">
+          <div>
+            <div class="flex justify-between font-mono text-[10px] mb-1.5">
+              <span class="opacity-70">BPM (TEMPO)</span>
+              <span id="val-bpm" class="font-bold">124</span>
+            </div>
+            <input id="slider-bpm" type="range" min="70" max="160" value="124" class="brutal-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between font-mono text-[10px] mb-1.5">
+              <span class="opacity-70">ENTROPY / DRIFT</span>
+              <span id="val-chaos" class="font-bold">0.38</span>
+            </div>
+            <input id="slider-chaos" type="range" min="0" max="100" value="38" class="brutal-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between font-mono text-[10px] mb-1.5">
+              <span class="opacity-70">SIMILARITY LOCK</span>
+              <span id="val-sim" class="font-bold">0.82</span>
+            </div>
+            <input id="slider-sim" type="range" min="0" max="100" value="82" class="brutal-slider" />
+          </div>
+        </div>
+
+        <div class="border-t hud-border pt-3">
+          <div class="flex justify-between font-mono text-[9px] opacity-60 mb-1.5">
+            <span>FFT_BANDS</span>
+            <span id="val-dampening">LOG1P: 0.412</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 font-mono text-[9px]">
+            <div>
+              <div class="h-10 border hud-border relative overflow-hidden">
+                <div id="bar-sub" class="absolute bottom-0 left-0 right-0 bg-[#C8FF00]" style="height: 45%"></div>
+              </div>
+              <div class="mt-1 flex justify-between"><span>SUB</span><span id="num-sub">0.45</span></div>
+            </div>
+            <div>
+              <div class="h-10 border hud-border relative overflow-hidden">
+                <div id="bar-mid" class="absolute bottom-0 left-0 right-0 bg-current" style="height: 30%"></div>
+              </div>
+              <div class="mt-1 flex justify-between"><span>MID</span><span id="num-mid">0.30</span></div>
+            </div>
+            <div>
+              <div class="h-10 border hud-border relative overflow-hidden">
+                <div id="bar-high" class="absolute bottom-0 left-0 right-0 bg-[#9D4EDD]" style="height: 60%"></div>
+              </div>
+              <div class="mt-1 flex justify-between"><span>HI</span><span id="num-high">0.60</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t hud-border pt-3 flex-1 flex flex-col">
+          <div class="flex justify-between font-mono text-[9px] opacity-60 mb-1.5">
+            <span>EVENT_LOG // JSON_STREAM</span>
+            <span id="log-count">0 EVTS</span>
+          </div>
+          <div id="json-console" class="font-mono text-[9px] leading-relaxed border hud-border p-2 h-36 overflow-y-auto whitespace-pre-wrap break-all opacity-90"></div>
+        </div>
+      </div>
+
+      <div class="border-t hud-border px-3.5 py-2 font-mono text-[9px] opacity-55 flex justify-between">
+        <span>KEYS: [1][2][3] MODE</span>
+        <span>[SPACE] SHOCK</span>
+      </div>
+    </aside>
+
+    <div id="toast" class="pointer-events-none fixed bottom-10 left-1/2 -translate-x-1/2 z-30 font-mono text-xs font-bold px-3 py-1.5 bg-[#9D4EDD] text-white border border-black opacity-0 transition-opacity duration-200">
+      SNAPSHOT SAVED
+    </div>
+  </main>
+
+  <footer class="relative z-20 flex items-center justify-between border-t hud-border hud-surface px-3 py-1.5 font-mono text-[10px] overflow-x-auto whitespace-nowrap gap-4">
+    <div class="flex items-center gap-4">
+      <span>BPM: <strong id="tel-bpm">124</strong></span>
+      <span>SIM: <strong id="tel-sim">0.82</strong></span>
+      <span>ENTROPY: <strong id="tel-entropy">0.38</strong></span>
+      <span>DAMP: <strong id="tel-damp">0.412</strong></span>
+      <span>BEAT: <strong id="tel-beat">001.1</strong></span>
+    </div>
+    <div class="flex items-center gap-3 opacity-75">
+      <span id="tel-track">TRK: "VOID_INDEX_09"</span>
+      <span id="tel-status" class="text-[#C8FF00] font-bold">● LOCKED</span>
+    </div>
+  </footer>
+
+  <!-- Modular ES6 Entry Point (requires Live Server or python3 -m http.server) -->
+  <script type="module" src="./core/main.js"></script>
+</body>
+</html>
