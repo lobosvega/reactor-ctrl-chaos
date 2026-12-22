@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REACTOR // CTRL-CHAOS — Decoupled Visual Engine</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonts: Space Grotesk (Neo-Grotesque) + JetBrains Mono (Telemetry Monospace) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Space Grotesk', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0A0A0B',
+            bone: '#F4F3EF',
+            acid: '#C8FF00',
+            purple: '#9D4EDD',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg: #0A0A0B;
+      --fg: #F4F3EF;
+      --muted: #6F6F78;
+      --border: rgba(244, 243, 239, 0.16);
+      --border-strong: rgba(244, 243, 239, 0.42);
+      --surface: rgba(12, 12, 15, 0.86);
+      --primary: #C8FF00;
+      --accent: #9D4EDD;
+    }
+
+    html.light {
+      --bg: #F4F3EF;
+      --fg: #0A0A0B;
+      --muted: #61615C;
+      --border: rgba(10, 10, 11, 0.16);
+      --border-strong: rgba(10, 10, 11, 0.45);
+      --surface: rgba(244, 243, 239, 0.90);
+      --primary: #7AA800;
+      --accent: #7B2CBF;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: 'Space Grotesk', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .hud-border {
+      border-color: var(--border);
+    }
+
+    .hud-surface {
+      background-color: var(--surface);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    /* Brutalist Custom Range Sliders */
+    input[type='range'].brutal-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 2px;
+      background: var(--border-strong);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type='range'].brutal-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 10px;
+      height: 14px;
+      background: var(--primary);
+      border: 1px solid var(--bg);
+      cursor: ew-resize;
+    }
+
+    html.light input[type='range'].brutal-slider::-webkit-slider-thumb {
+      background: var(--accent);
+    }
+
+    input[type='range'].brutal-slider::-moz-range-thumb {
+      width: 10px;
+      height: 14px;
+      background: var(--primary);
+      border: 1px solid var(--bg);
+      border-radius: 0;
+      cursor: ew-resize;
+    }
+
+    /* Crisp Mode Button Active State */
+    .mode-btn.active {
+      background-color: var(--primary);
+      color: #0A0A0B;
+    }
+    html.light .mode-btn.active {
+      background-color: var(--accent);
+      color: #F4F3EF;
+    }
+
+    /* Pulse indicator animation */
+    @keyframes blink-hard {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.2; }
+    }
+    .pulse-dot {
+      animation: blink-hard 0.9s steps(1) infinite;
+    }
+
+    /* Subtle scrollbar for mini JSON log */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen">
+
+  <!-- TOP COLLAPSIBLE CONTROL BAR / MODE SWITCHER -->
+  <header class="relative z-20 flex flex-wrap items-center justify-between border-b hud-border hud-surface px-3 py-2 gap-2">
+    <!-- Brand / Repo Identifier -->
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <span id="status-dot" class="inline-block w-2 h-2 bg-[#C8FF00] pulse-dot"></span>
+        <span class="font-bold tracking-tight text-sm sm:text-base uppercase">REACTOR // CTRL-CHAOS</span>
+      </div>
+      <span class="hidden md:inline-block font-mono text-[10px] tracking-widest px-1.5 py-0.5 border hud-border opacity-70">
+        STREAM: FERMATA-MOCK v3.0
+      </span>
+    </div>
+
+    <!-- 3 Visual Engine Mode Switcher -->
+    <nav class="flex items-center border hud-border" aria-label="Visual Engine Switcher">
+      <button
+        data-mode="telemetry"
+        class="mode-btn active font-mono text-[10px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 border-r hud-border transition-colors cursor-pointer whitespace-nowrap"
+      >
+        01 // TELEMETRY DECK
+      </button>
+      <button
+        data-mode="physarum"
+        class="mode-btn font-mono text-[10px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 border-r hud-border transition-colors cursor-pointer whitespace-nowrap"
+      >
+        02 // PHYSARUM GLITCH
+      </button>
+      <button
+        data-mode="editorial"
+        class="mode-btn font-mono text-[10px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 transition-colors cursor-pointer whitespace-nowrap"
+      >
+        03 // ELECTRIC INKBLOTS
+      </button>
+    </nav>
+
+    <!-- Right Quick Actions -->
+    <div class="flex items-center gap-1.5">
+      <button
+        id="btn-drawer-toggle"
+        class="font-mono text-[10px] sm:text-xs font-semibold px-2.5 py-1.5 border hud-border hover:bg-[#9D4EDD] hover:text-white hover:border-[#9D4EDD] transition-colors cursor-pointer"
+        title="Toggle Control Drawer"
+      >
+        [CONTROLS]
+      </button>
+      <button
+        id="btn-theme"
+        class="font-mono text-[10px] sm:text-xs font-semibold px-2.5 py-1.5 border hud-border hover:opacity-75 transition-opacity cursor-pointer"
+        title="Toggle Obsidian / Archival Bone Theme"
+      >
+        BONE / OBSIDIAN
+      </button>
+      <button
+        id="btn-snapshot"
+        class="font-mono text-[10px] sm:text-xs font-semibold px-2.5 py-1.5 border hud-border hover:bg-[#C8FF00] hover:text-black hover:border-[#C8FF00] transition-colors cursor-pointer"
+        title="Export PNG Snapshot"
+      >
+        PNG ↗
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE STAGE -->
+  <main class="relative flex-1 w-full h-full overflow-hidden">
+    <!-- Full-Viewport HTML5 Canvas -->
+    <canvas id="stage" class="block w-full h-full"></canvas>
+
+    <!-- Corner Framing Crosshair Labels -->
+    <div class="pointer-events-none fixed top-14 left-3 z-10 font-mono text-[9px] tracking-widest opacity-50 leading-tight">
+      <div>ENGINE_REF: <span id="hud-engine-name">TELEMETRY_DECK_01</span></div>
+      <div>RES: <span id="hud-res">0×0</span> // FPS: <span id="hud-fps">60</span></div>
+    </div>
+
+    <!-- Collapsible Side Control Drawer -->
+    <aside
+      id="control-drawer"
+      class="absolute top-0 right-0 z-20 h-full w-72 sm:w-80 border-l hud-border hud-surface flex flex-col justify-between transition-transform duration-200 ease-out"
+    >
+      <div class="p-3.5 space-y-4 overflow-y-auto flex-1">
+        <!-- Drawer Header -->
+        <div class="flex items-center justify-between border-b hud-border pb-2">
+          <span class="font-mono text-[11px] font-bold tracking-widest uppercase">Signal Routing</span>
+          <span id="stream-badge" class="font-mono text-[9px] px-1.5 py-0.5 bg-[#C8FF00] text-black font-bold">SIM_ACTIVE</span>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="btn-play-pause"
+            class="font-mono text-[11px] font-bold py-2 px-2 border hud-border hover:opacity-80 cursor-pointer"
+          >
+            PAUSE STREAM
+          </button>
+          <button
+            id="btn-mic"
+            class="font-mono text-[11px] font-bold py-2 px-2 border hud-border hover:border-[#9D4EDD] cursor-pointer"
+          >
+            LIVE MIC: OFF
+          </button>
+        </div>
+
+        <!-- Dramatic Outlier / Shock Trigger -->
+        <button
+          id="btn-shock"
+          class="w-full py-2.5 px-3 bg-[#C8FF00] text-[#0A0A0B] font-mono text-xs font-bold tracking-wider uppercase hover:brightness-110 active:scale-[0.99] transition cursor-pointer flex items-center justify-between"
+        >
+          <span>⚡ Trigger Outlier / Shock</span>
+          <span class="text-[10px] opacity-80">[SPACE]</span>
+        </button>
+
+        <!-- Sliders -->
+        <div class="space-y-3.5 pt-1">
+          <!-- BPM -->
+          <div>
+            <div class="flex justify-between font-mono text-[10px] mb-1.5">
+              <span class="opacity-70">BPM (TEMPO)</span>
+              <span id="val-bpm" class="font-bold">124</span>
+            </div>
+            <input id="slider-bpm" type="range" min="70" max="160" value="124" class="brutal-slider" />
+          </div>
+
+          <!-- Chaos / Drift -->
+          <div>
+            <div class="flex justify-between font-mono text-[10px] mb-1.5">
+              <span class="opacity-70">ENTROPY / DRIFT</span>
+              <span id="val-chaos" class="font-bold">0.38</span>
+            </div>
+            <input id="slider-chaos" type="range" min="0" max="100" value="38" class="brutal-slider" />
+          </div>
+
+          <!-- Similarity Lock -->
+          <div>
+            <div class="flex justify-between font-mono text-[10px] mb-1.5">
+              <span class="opacity-70">SIMILARITY LOCK</span>
+              <span id="val-sim" class="font-bold">0.82</span>
+            </div>
+            <input id="slider-sim" type="range" min="0" max="100" value="82" class="brutal-slider" />
+          </div>
+        </div>
+
+        <!-- Live Mini FFT Bar Readout -->
+        <div class="border-t hud-border pt-3">
+          <div class="flex justify-between font-mono text-[9px] opacity-60 mb-1.5">
+            <span>FFT_BANDS</span>
+            <span id="val-dampening">LOG1P: 0.412</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 font-mono text-[9px]">
+            <div>
+              <div class="h-10 border hud-border relative overflow-hidden">
+                <div id="bar-sub" class="absolute bottom-0 left-0 right-0 bg-[#C8FF00]" style="height: 45%"></div>
+              </div>
+              <div class="mt-1 flex justify-between"><span>SUB</span><span id="num-sub">0.45</span></div>
+            </div>
+            <div>
+              <div class="h-10 border hud-border relative overflow-hidden">
+                <div id="bar-mid" class="absolute bottom-0 left-0 right-0 bg-current" style="height: 30%"></div>
+              </div>
+              <div class="mt-1 flex justify-between"><span>MID</span><span id="num-mid">0.30</span></div>
+            </div>
+            <div>
+              <div class="h-10 border hud-border relative overflow-hidden">
+                <div id="bar-high" class="absolute bottom-0 left-0 right-0 bg-[#9D4EDD]" style="height: 60%"></div>
+              </div>
+              <div class="mt-1 flex justify-between"><span>HI</span><span id="num-high">0.60</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live JSON Event Console -->
+        <div class="border-t hud-border pt-3 flex-1 flex flex-col">
+          <div class="flex justify-between font-mono text-[9px] opacity-60 mb-1.5">
+            <span>EVENT_LOG // JSON_STREAM</span>
+            <span id="log-count">0 EVTS</span>
+          </div>
+          <div
+            id="json-console"
+            class="font-mono text-[9px] leading-relaxed border hud-border p-2 h-36 overflow-y-auto whitespace-pre-wrap break-all opacity-90"
+          ></div>
+        </div>
+      </div>
+
+      <!-- Drawer Footer -->
+      <div class="border-t hud-border px-3.5 py-2 font-mono text-[9px] opacity-55 flex justify-between">
+        <span>KEYS: [1][2][3] MODE</span>
+        <span>[SPACE] SHOCK</span>
+      </div>
+    </aside>
+
+    <!-- Non-blocking Toast Message (for Snapshot / Mic errors) -->
+    <div
+      id="toast"
+      class="pointer-events-none fixed bottom-10 left-1/2 -translate-x-1/2 z-30 font-mono text-xs font-bold px-3 py-1.5 bg-[#9D4EDD] text-white border border-black opacity-0 transition-opacity duration-200"
+    >
+      SNAPSHOT SAVED
+    </div>
+  </main>
+
+  <!-- SLIM REAL-TIME TELEMETRY STRIP (BOTTOM) -->
+  <footer class="relative z-20 flex items-center justify-between border-t hud-border hud-surface px-3 py-1.5 font-mono text-[10px] overflow-x-auto whitespace-nowrap gap-4">
+    <div class="flex items-center gap-4">
+      <span>BPM: <strong id="tel-bpm">124</strong></span>
+      <span>SIM: <strong id="tel-sim">0.82</strong></span>
+      <span>ENTROPY: <strong id="tel-entropy">0.38</strong></span>
+      <span>DAMP: <strong id="tel-damp">0.412</strong></span>
+      <span>BEAT: <strong id="tel-beat">001.1</strong></span>
+    </div>
+    <div class="flex items-center gap-3 opacity-75">
+      <span id="tel-track">TRK: "VOID_INDEX_09"</span>
+      <span id="tel-status" class="text-[#C8FF00] font-bold">● LOCKED</span>
+    </div>
+  </footer>
+
+  <!-- GENERATIVE VISUAL LAB SCRIPT -->
+  <script>
+    (() => {
+      // ============================================================
+      // 1. CANVAS & CORE STATE
+      // ============================================================
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+
+      const TRACK_TITLES = [
+        'VOID_INDEX_09',
+        'FERMATA_DRIFT_04',
+        'ACID_MYCELIUM_12',
+        'SUB_BASS_RUPTURE',
+        'KINETIC_FOLD_07',
+      ];
+
+      const state = {
+        mode: 'telemetry',
+        theme: 'dark',
+        running: true,
+        drawerOpen: true,
+        w: window.innerWidth,
+        h: window.innerHeight,
+        time: 0,
+        lastTime: performance.now(),
+        frameCount: 0,
+        fpsTimer: 0,
+        fps: 60,
+
+        // Musical / Recommender Telemetry
+        bpm: 124,
+        chaosBase: 0.38,
+        simBase: 0.82,
+        entropy: 0.38,
+        similarity: 0.82,
+        dampening: 0.412,
+        beatPhase: 0,
+        beatCount: 1,
+        barCount: 1,
+        trackIndex: 0,
+
+        // Reactive Signals (0..1)
+        sub: 0.45,
+        mid: 0.30,
+        high: 0.60,
+        transient: 0.0,
+        shock: 0.0,
+
+        // Mic Routing
+        micActive: false,
+        audioCtx: null,
+        analyser: null,
+        freqData: null,
+
+        // Logging
+        logCount: 0,
+      };
+
+      // ============================================================
+      // 2. PALETTE & HELPERS
+      // ============================================================
+      function getPalette() {
+        if (state.theme === 'dark') {
+          return {
+            bg: '#0A0A0B',
+            bgRgb: [10, 10, 11],
+            fg: '#F4F3EF',
+            fgSoft: 'rgba(244, 243, 239, 0.55)',
+            fgDim: 'rgba(244, 243, 239, 0.14)',
+            primary: '#C8FF00',
+            primaryRgb: [200, 255, 0],
+            accent: '#9D4EDD',
+            accentRgb: [157, 78, 221],
+          };
+        }
+        return {
+          bg: '#F4F3EF',
+          bgRgb: [244, 243, 239],
+          fg: '#0A0A0B',
+          fgSoft: 'rgba(10, 10, 11, 0.58)',
+          fgDim: 'rgba(10, 10, 11, 0.14)',
+          primary: '#7AA800',
+          primaryRgb: [122, 168, 0],
+          accent: '#7B2CBF',
+          accentRgb: [123, 44, 191],
+        };
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          el.style.opacity = '0';
+        }, 1600);
+      }
+
+      function pushLog(type, payload = {}) {
+        const consoleEl = document.getElementById('json-console');
+        const countEl = document.getElementById('log-count');
+        if (!consoleEl) return;
+        state.logCount++;
+        const entry = {
+          t: new Date().toISOString().split('T')[1].slice(0, 8),
+          evt: type,
+          ...payload,
+        };
+        const line = JSON.stringify(entry);
+        consoleEl.textContent = (line + '\n' + consoleEl.textContent).slice(0, 1800);
+        if (countEl) countEl.textContent = `${state.logCount} EVTS`;
+      }
+
+      // ============================================================
+      // 3. SHOCK / OUTLIER TRIGGER
+      // ============================================================
+      function triggerShock() {
+        state.shock = 1.0;
+        state.transient = 1.0;
+        state.sub = 1.0;
+        state.trackIndex = (state.trackIndex + 1) % TRACK_TITLES.length;
+
+        if (state.mode === 'physarum') {
+          toxicWave.active = true;
+          toxicWave.x = simW * (0.35 + Math.random() * 0.3);
+          toxicWave.y = simH * (0.35 + Math.random() * 0.3);
+          toxicWave.radius = 6;
+          toxicWave.strength = 1.0;
+        } else if (state.mode === 'editorial') {
+          spawnInkSplatter(10);
+        }
+
+        pushLog('OUTLIER_SHOCK', {
+          track: TRACK_TITLES[state.trackIndex],
+          bpm: state.bpm,
+          entropy: Number(state.entropy.toFixed(2)),
+        });
+      }
+
+      // ============================================================
+      // 4. MICROPHONE AUDIO ROUTING
+      // ============================================================
+      async function toggleMic() {
+        const btn = document.getElementById('btn-mic');
+        const badge = document.getElementById('stream-badge');
+
+        if (state.micActive) {
+          state.micActive = false;
+          if (state.audioCtx) {
+            state.audioCtx.close().catch(() => {});
+            state.audioCtx = null;
+          }
+          btn.textContent = 'LIVE MIC: OFF';
+          badge.textContent = 'SIM_ACTIVE';
+          pushLog('MIC_ROUTING', { active: false });
+          return;
+        }
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const src = state.audioCtx.createMediaStreamSource(stream);
+          state.analyser = state.audioCtx.createAnalyser();
+          state.analyser.fftSize = 256;
+          src.connect(state.analyser);
+          state.freqData = new Uint8Array(state.analyser.frequencyBinCount);
+          state.micActive = true;
+          btn.textContent = 'LIVE MIC: ON';
+          badge.textContent = 'MIC_LIVE';
+          showToast('LIVE MICROPHONE CONNECTED');
+          pushLog('MIC_ROUTING', { active: true });
+        } catch (err) {
+          showToast('MIC ACCESS DENIED — USING SIM');
+          pushLog('MIC_ERROR', { message: err.message });
+        }
+      }
+
+      // ============================================================
+      // 5. SIGNAL UPDATE (SIMULATED FERMATA OR LIVE MIC)
+      // ============================================================
+      function updateSignal(dt) {
+        const beatsPerSec = state.bpm / 60;
+        const prevBeat = Math.floor(state.beatPhase);
+        state.beatPhase += dt * beatsPerSec;
+        const currBeat = Math.floor(state.beatPhase);
+
+        if (currBeat > prevBeat) {
+          state.beatCount = (currBeat % 4) + 1;
+          if (state.beatCount === 1) state.barCount++;
+          state.transient = Math.min(1, state.transient + 0.75);
+
+          // Spawn periodic nutrient wells in Physarum mode on downbeats
+          if (state.mode === 'physarum' && (state.beatCount === 1 || Math.random() < 0.35)) {
+            if (nutrientWells.length < 4) {
+              nutrientWells.push({
+                x: simW * (0.2 + Math.random() * 0.6),
+                y: simH * (0.2 + Math.random() * 0.6),
+                species: Math.random() < 0.5 ? 0 : 1,
+                life: 1.0,
+              });
+            }
+          }
+        }
+
+        if (state.micActive && state.analyser && state.freqData) {
+          state.analyser.getByteFrequencyData(state.freqData);
+          const avg = (a, b) => {
+            let sum = 0;
+            for (let i = a; i < b; i++) sum += state.freqData[i];
+            return sum / Math.max(1, b - a) / 255;
+          };
+          state.sub = avg(0, 8);
+          state.mid = avg(8, 32);
+          state.high = avg(32, 96);
+        } else {
+          const pulse = Math.pow(1 - (state.beatPhase % 1), 2.5);
+          state.sub = Math.min(1, 0.22 + pulse * 0.72 + Math.sin(state.time * 1.4) * 0.08);
+          state.mid = Math.min(1, 0.25 + 0.32 * (0.5 + 0.5 * Math.sin(state.time * 2.8)) + state.transient * 0.2);
+          state.high = Math.min(1, 0.28 + 0.35 * (0.5 + 0.5 * Math.cos(state.time * 5.2)) + state.chaosBase * 0.22);
+        }
+
+        state.transient = Math.max(0, state.transient - dt * 2.6);
+        state.shock = Math.max(0, state.shock - dt * 1.35);
+
+        state.entropy = Math.min(1, state.chaosBase + state.shock * 0.55);
+        state.similarity = Math.max(0, state.simBase - state.shock * 0.45);
+        state.dampening = Math.log1p(state.sub * 1.2 + state.entropy * 0.8);
+      }
+
+      // ============================================================
+      // 6. RESIZE HANDLER
+      // ============================================================
+      function resize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        state.w = Math.max(1, Math.floor(rect.width));
+        state.h = Math.max(1, Math.floor(rect.height));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = state.w * dpr;
+        canvas.height = state.h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const resEl = document.getElementById('hud-res');
+        if (resEl) resEl.textContent = `${state.w}×${state.h}`;
+
+        if (state.mode === 'physarum') initPhysarum();
+        if (state.mode === 'editorial') initInkblots();
+      }
+      window.addEventListener('resize', resize);
+
+      // ============================================================
+      // 7. ENGINE 01 // TELEMETRY DECK
+      // ============================================================
+      function drawTelemetryDeck(p) {
+        ctx.fillStyle = p.bg;
+        ctx.fillRect(0, 0, state.w, state.h);
+
+        const cols = 12;
+        const rows = 8;
+        const gw = state.w / cols;
+        const gh = state.h / rows;
+        const jitter = state.entropy * 14 + state.shock * 28;
+
+        // Brutalist shifting grid
+        ctx.strokeStyle = p.fgDim;
+        ctx.lineWidth = 1;
+        for (let i = 1; i < cols; i++) {
+          const x = i * gw + Math.sin(state.time * 1.8 + i) * jitter * (1 - state.similarity);
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, state.h);
+          ctx.stroke();
+        }
+        for (let j = 1; j < rows; j++) {
+          const y = j * gh + Math.cos(state.time * 1.5 + j) * jitter * (1 - state.similarity);
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(state.w, y);
+          ctx.stroke();
+        }
+
+        // Oscillating FFT wireframe ribbons
+        const cx = state.w * 0.5;
+        const cy = state.h * 0.5;
+        const ribbons = 5;
+        for (let r = 0; r < ribbons; r++) {
+          ctx.strokeStyle = r === 0 ? p.primary : r === 1 ? p.accent : p.fgSoft;
+          ctx.lineWidth = r < 2 ? 2.2 : 1;
+          ctx.beginPath();
+          const amp = (40 + state.sub * 110 + state.shock * 90) * (1 - r * 0.14);
+          for (let x = 0; x <= state.w; x += 12) {
+            const norm = x / state.w;
+            const wave =
+              Math.sin(norm * Math.PI * (4 + r) + state.time * (2.2 + r * 0.5)) * amp * (0.4 + state.entropy * 0.9) +
+              Math.cos(norm * Math.PI * 10 - state.time * 3.1) * (state.high * 38);
+            const y = cy + wave + (r - 2) * 28;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+
+        // Central crosshair & kinetic typography
+        ctx.strokeStyle = p.primary;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 28, cy); ctx.lineTo(cx + 28, cy);
+        ctx.moveTo(cx, cy - 28); ctx.lineTo(cx, cy + 28);
+        ctx.stroke();
+
+        ctx.fillStyle = p.fg;
+        ctx.font = `700 ${Math.round(32 + state.sub * 26)}px "Space Grotesk", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(TRACK_TITLES[state.trackIndex], cx, cy - 110);
+
+        ctx.fillStyle = p.primary;
+        ctx.font = '600 11px "JetBrains Mono", monospace';
+        ctx.fillText(
+          `BPM ${state.bpm} // LOG1P ${state.dampening.toFixed(3)} // SIM ${state.similarity.toFixed(2)}`,
+          cx,
+          cy + 140
+        );
+      }
+
+      // ============================================================
+      // 8. PHYSARUM SIMULATION CORE (2,600 DUAL-SPECIES AGENTS)
+      // ============================================================
+      const NUM_AGENTS = 2600;
+      const SIM_SCALE = 0.25;
+      let simW = 240;
+      let simH = 160;
+      const simCanvas = document.createElement('canvas');
+      const simCtx = simCanvas.getContext('2d');
+      let simImg = null;
+      let trailA = null;
+      let trailB = null;
+      const agents = [];
+      const nutrientWells = [];
+      const toxicWave = { active: false, x: 0, y: 0, radius: 0, strength: 0 };
+
+      function senseTrail(x, y, angle, dist, species) {
+        const sx = Math.floor((x + Math.cos(angle) * dist + simW) % simW);
+        const sy = Math.floor((y + Math.sin(angle) * dist + simH) % simH);
+        const idx = sy * simW + sx;
+        const own = species === 0 ? trailA[idx] : trailB[idx];
+        const other = species === 0 ? trailB[idx] : trailA[idx];
+        return own - other * 0.35;
+      }
+
+      function initPhysarum() {
+        simW = Math.max(120, Math.floor((state.w || window.innerWidth) * SIM_SCALE));
+        simH = Math.max(90, Math.floor((state.h || window.innerHeight) * SIM_SCALE));
+        simCanvas.width = simW;
+        simCanvas.height = simH;
+        simImg = simCtx.createImageData(simW, simH);
+        trailA = new Float32Array(simW * simH);
+        trailB = new Float32Array(simW * simH);
+
+        agents.length = 0;
+        for (let i = 0; i < NUM_AGENTS; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const rad = Math.random() * Math.min(simW, simH) * 0.36;
+          agents.push({
+            x: simW * 0.5 + Math.cos(angle) * rad,
+            y: simH * 0.5 + Math.sin(angle) * rad,
+            angle: angle + Math.PI,
+            species: i % 2,
+          });
+        }
+
+        nutrientWells.length = 0;
+        nutrientWells.push(
+          { x: simW * 0.34, y: simH * 0.45, species: 0, life: 1.0 },
+          { x: simW * 0.66, y: simH * 0.55, species: 1, life: 1.0 }
+        );
+      }
+
+      // ============================================================
+      // 10. ENGINE 03 // ELECTRIC INKBLOTS (MIRRORED LAVA METABALLS)
+      // ============================================================
+      const inkBlobs = [];
+      const inkSplatters = [];
+      const INK_SCALE = 0.28;
+      let inkW = 220;
+      let inkH = 140;
+      const inkCanvas = document.createElement('canvas');
+      const inkCtx = inkCanvas.getContext('2d');
+      let inkImg = null;
+
+      function initInkblots() {
+        inkW = Math.max(160, Math.floor((state.w || window.innerWidth) * INK_SCALE));
+        inkH = Math.max(110, Math.floor((state.h || window.innerHeight) * INK_SCALE));
+        inkCanvas.width = inkW;
+        inkCanvas.height = inkH;
+        inkImg = inkCtx.createImageData(inkW, inkH);
+
+        inkBlobs.length = 0;
+        const count = 16;
+        for (let i = 0; i < count; i++) {
+          // Varied sizes: a few primary anchors, mostly medium & micro satellites
+          let r;
+          if (i < 3) r = 0.048 + Math.random() * 0.022;
+          else if (i < 9) r = 0.026 + Math.random() * 0.018;
+          else r = 0.012 + Math.random() * 0.012;
+
+          inkBlobs.push({
+            x: 0.03 + Math.random() * 0.24, // Right half normalized, framed inside canvas
+            y: (Math.random() - 0.5) * 0.56,
+            vx: (Math.random() - 0.5) * 0.14,
+            vy: (Math.random() - 0.5) * 0.22,
+            r,
+            phase: Math.random() * Math.PI * 2,
+          });
+        }
+      }
+
+      function spawnInkSplatter(amount) {
+        for (let i = 0; i < amount; i++) {
+          const angle = (Math.random() - 0.5) * Math.PI * 1.4;
+          const speed = 0.18 + Math.random() * 0.5;
+          inkSplatters.push({
+            x: 0.02 + Math.random() * 0.16,
+            y: (Math.random() - 0.5) * 0.42,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            r: 0.008 + Math.random() * 0.02,
+            life: 1.0,
+          });
+        }
+        if (inkSplatters.length > 48) {
+          inkSplatters.splice(0, inkSplatters.length - 48);
+        }
+      }
+
+      function drawKandinskyRorschach(p) {
+        if (!inkImg || inkBlobs.length === 0) initInkblots();
+
+        const dt = 0.016;
+        const speedMul = (0.45 + (state.bpm - 70) / 90) * (0.7 + state.entropy * 1.6 + state.shock * 2.2);
+
+        // Eject droplets on strong transients or shocks
+        if (state.shock > 0.45 && Math.random() < 0.7) {
+          spawnInkSplatter(3);
+        } else if (state.transient > 0.72 && Math.random() < 0.25 + state.entropy * 0.4) {
+          spawnInkSplatter(2);
+        }
+
+        // Update drifting lava-lamp blobs on right half
+        for (const b of inkBlobs) {
+          b.phase += dt * (1.2 + state.entropy * 2.4);
+          // Buoyant vertical lava convection + horizontal drift
+          b.vy += Math.sin(b.phase * 0.8 + b.x * 6) * 0.2 * dt;
+          b.vx += Math.cos(b.phase * 0.6 + b.y * 5) * 0.14 * dt;
+
+          // Gentle tether keeping blobs dispersed in framed negative space
+          b.vx -= (b.x - 0.14) * 0.34 * dt;
+          b.vy -= b.y * 0.38 * dt;
+
+          b.vx *= 0.985;
+          b.vy *= 0.985;
+
+          b.x += b.vx * speedMul * dt;
+          b.y += b.vy * speedMul * dt;
+
+          // Soft bounds with generous outer margin
+          if (b.x < 0.01) { b.x = 0.01; b.vx = Math.abs(b.vx) * 0.8; }
+          if (b.x > 0.34) { b.x = 0.34; b.vx = -Math.abs(b.vx) * 0.8; }
+          if (b.y < -0.36) { b.y = -0.36; b.vy = Math.abs(b.vy) * 0.8; }
+          if (b.y > 0.36) { b.y = 0.36; b.vy = -Math.abs(b.vy) * 0.8; }
+        }
+
+        // Update detached splatters
+        for (let i = inkSplatters.length - 1; i >= 0; i--) {
+          const s = inkSplatters[i];
+          s.x += s.vx * dt * (1 + state.entropy);
+          s.y += s.vy * dt * (1 + state.entropy);
+          s.vx *= 0.96;
+          s.vy *= 0.96;
+          s.life -= dt * (0.45 + (1 - state.similarity) * 0.35);
+          if (s.life <= 0) inkSplatters.splice(i, 1);
+        }
+
+        // Render TRUE mirrored metaball ink field with electric acid/purple bleed
+        const data = inkImg.data;
+        const [br, bg, bb] = p.bgRgb;
+        const [ar, ag, ab] = p.primaryRgb; // Acid Chartreuse
+        const [pr, pg, pb] = p.accentRgb;  // Vibrant Purple
+        const [fr, fg, fb] = state.theme === 'dark' ? [244, 243, 239] : [10, 10, 11];
+
+        const aspect = inkW / inkH;
+        const tearAmp = state.entropy * 0.24 + state.shock * 0.32;
+        const scalePulse = 1 + state.sub * 0.12 + state.shock * 0.15;
+
+        for (let py = 0; py < inkH; py++) {
+          const ny = (py / inkH - 0.5);
+          for (let px = 0; px < inkW; px++) {
+            // Exact bilateral Rorschach mirror (zero center seam)
+            const ax = Math.abs(px / inkW - 0.5) / scalePulse;
+            const ay = ny / scalePulse;
+
+            let field = 0;
+            // Blobs
+            for (let i = 0; i < inkBlobs.length; i++) {
+              const b = inkBlobs[i];
+              const dx = (ax - b.x) * aspect;
+              const dy = ay - b.y;
+              const r = b.r * (0.9 + 0.14 * Math.sin(b.phase));
+              field += (r * r) / (dx * dx + dy * dy + 0.0009);
+            }
+            // Splatters
+            for (let i = 0; i < inkSplatters.length; i++) {
+              const s = inkSplatters[i];
+              const dx = (ax - s.x) * aspect;
+              const dy = ay - s.y;
+              const r = s.r * s.life;
+              field += (r * r) / (dx * dx + dy * dy + 0.0005);
+            }
+
+            // High-frequency organic blotch/bleed noise driven by Entropy
+            const blotNoise =
+              Math.sin(ax * 42 + state.time * 2.1) *
+              Math.cos(ay * 38 - state.time * 1.8) *
+              tearAmp;
+            const val = field + blotNoise;
+
+            const o = (py * inkW + px) * 4;
+            if (val > 2.25) {
+              // Deep dense ink core
+              const coreMix = Math.min(1, (val - 2.25) * 1.2);
+              data[o] = Math.round(fr * (1 - coreMix * 0.08));
+              data[o + 1] = Math.round(fg * (1 - coreMix * 0.08));
+              data[o + 2] = Math.round(fb * (1 - coreMix * 0.08));
+            } else if (val > 1.55) {
+              // Electric Purple inner bleed halo
+              const t = (val - 1.55) / 0.7;
+              data[o] = Math.round(pr * t + ar * (1 - t) * 0.35 + br * (1 - t) * 0.65);
+              data[o + 1] = Math.round(pg * t + ag * (1 - t) * 0.35 + bg * (1 - t) * 0.65);
+              data[o + 2] = Math.round(pb * t + ab * (1 - t) * 0.35 + bb * (1 - t) * 0.65);
+            } else if (val > 1.15) {
+              // Acid Chartreuse outer electric rim / capillary bleed
+              const t = (val - 1.15) / 0.4;
+              data[o] = Math.round(br + (ar - br) * t);
+              data[o + 1] = Math.round(bg + (ag - bg) * t);
+              data[o + 2] = Math.round(bb + (ab - bb) * t);
+            } else {
+              data[o] = br;
+              data[o + 1] = bg;
+              data[o + 2] = bb;
+            }
+            data[o + 3] = 255;
+          }
+        }
+
+        inkCtx.putImageData(inkImg, 0, 0);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(inkCanvas, 0, 0, state.w, state.h);
+
+        // Subtle center fold spine line
+        ctx.strokeStyle = p.fgDim;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 6]);
+        ctx.beginPath();
+        ctx.moveTo(state.w * 0.5, 0);
+        ctx.lineTo(state.w * 0.5, state.h);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Minimal telemetry footer stamp
+        ctx.fillStyle = p.fgSoft;
+        ctx.font = '600 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          `FIG.03 // ELECTRIC_INKBLOTS // BLOBS: ${inkBlobs.length} // SPLATTER: ${inkSplatters.length} // SIM: ${state.similarity.toFixed(2)}`,
+          state.w * 0.5,
+          state.h - 24
+        );
+      }
+
+      // ============================================================
+      // 9. ENGINE 02 // PHYSARUM GLITCH (FLAGSHIP 2,600+ DUAL-SPECIES)
+      // ============================================================
+      function drawPhysarumGlitch(p) {
+        if (!trailA || trailA.length !== simW * simH) {
+          initPhysarum();
+        }
+
+        // 1. Decay & slightly diffuse dual trail maps
+        const decay = 0.89 + state.similarity * 0.085; // Similarity controls pheromone persistence
+        for (let i = 0; i < trailA.length; i++) {
+          trailA[i] *= decay;
+          trailB[i] *= decay;
+        }
+
+        // 2. Deposit radial nutrient wells
+        for (let k = nutrientWells.length - 1; k >= 0; k--) {
+          const nw = nutrientWells[k];
+          nw.life *= 0.992;
+          const rad = 5;
+          const tArr = nw.species === 0 ? trailA : trailB;
+          for (let dy = -rad; dy <= rad; dy++) {
+            for (let dx = -rad; dx <= rad; dx++) {
+              const px = Math.floor(nw.x + dx);
+              const py = Math.floor(nw.y + dy);
+              if (px >= 0 && px < simW && py >= 0 && py < simH) {
+                const d = Math.hypot(dx, dy);
+                if (d <= rad) {
+                  tArr[py * simW + px] = Math.min(1, tArr[py * simW + px] + 0.14 * (1 - d / rad));
+                }
+              }
+            }
+          }
+          if (nw.life < 0.08) nutrientWells.splice(k, 1);
+        }
+
+        // 3. Advance toxic repulsion shockwave
+        if (toxicWave.active) {
+          toxicWave.radius += 5.5 + state.sub * 4;
+          toxicWave.strength *= 0.94;
+          if (toxicWave.strength < 0.04) toxicWave.active = false;
+        }
+
+        // 4. Move 2,600 autonomous agents across pheromone gradients
+        const sensorAngle = 0.35 + state.entropy * 0.65;
+        const sensorDist = 7 + state.similarity * 10;
+        const turnSpeed = 0.22 + state.entropy * 0.35;
+        const stepSpeed = 1.15 + state.sub * 1.35 + state.shock * 1.6;
+
+        for (let i = 0; i < agents.length; i++) {
+          const a = agents[i];
+
+          // Three-sensor sampling (Forward, Left, Right)
+          const f = senseTrail(a.x, a.y, a.angle, sensorDist, a.species);
+          const l = senseTrail(a.x, a.y, a.angle - sensorAngle, sensorDist, a.species);
+          const r = senseTrail(a.x, a.y, a.angle + sensorAngle, sensorDist, a.species);
+
+          if (f > l && f > r) {
+            // stay on vein
+          } else if (l > r) {
+            a.angle -= turnSpeed;
+          } else if (r > l) {
+            a.angle += turnSpeed;
+          } else {
+            a.angle += (Math.random() - 0.5) * turnSpeed * 2.2;
+          }
+
+          // Toxic shockwave repulsion
+          if (toxicWave.active) {
+            const dx = a.x - toxicWave.x;
+            const dy = a.y - toxicWave.y;
+            const dist = Math.hypot(dx, dy);
+            if (Math.abs(dist - toxicWave.radius) < 28) {
+              a.angle = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.8;
+            }
+          }
+
+          // Advance & wrap
+          a.x += Math.cos(a.angle) * stepSpeed;
+          a.y += Math.sin(a.angle) * stepSpeed;
+          if (a.x < 0) a.x += simW;
+          if (a.x >= simW) a.x -= simW;
+          if (a.y < 0) a.y += simH;
+          if (a.y >= simH) a.y -= simH;
+
+          const idx = Math.floor(a.y) * simW + Math.floor(a.x);
+          if (a.species === 0) {
+            trailA[idx] = Math.min(1, trailA[idx] + 0.55);
+          } else {
+            trailB[idx] = Math.min(1, trailB[idx] + 0.55);
+          }
+        }
+
+        // 5. Render trail maps to ImageData buffer
+        const data = simImg.data;
+        const [br, bg, bb] = p.bgRgb;
+        const [ar, ag, ab] = p.primaryRgb; // Acid Chartreuse
+        const [pr, pg, pb] = p.accentRgb;  // Vibrant Purple
+
+        for (let i = 0; i < trailA.length; i++) {
+          const va = Math.min(1, trailA[i]);
+          const vb = Math.min(1, trailB[i]);
+          const o = i * 4;
+          if (state.theme === 'dark') {
+            data[o] = Math.min(255, br + va * ar + vb * pr);
+            data[o + 1] = Math.min(255, bg + va * ag + vb * pg);
+            data[o + 2] = Math.min(255, bb + va * ab + vb * pb);
+          } else {
+            // Subtractive ink blending on Archival Bone Light background
+            const mixA = va * 0.85;
+            const mixB = vb * 0.85;
+            data[o] = Math.max(0, Math.min(255, br - mixA * (br - ar) - mixB * (br - pr)));
+            data[o + 1] = Math.max(0, Math.min(255, bg - mixA * (bg - ag) - mixB * (bg - pg)));
+            data[o + 2] = Math.max(0, Math.min(255, bb - mixA * (bb - ab) - mixB * (bb - pb)));
+          }
+          data[o + 3] = 255;
+        }
+
+        simCtx.putImageData(simImg, 0, 0);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(simCanvas, 0, 0, state.w, state.h);
+
+        // 6. Clinical Encyclopedia Dissection-Style Schematic Overlay
+        const sx = state.w / simW;
+        const sy = state.h / simH;
+        const cx = state.w * 0.5;
+        const cy = state.h * 0.5;
+
+        const boxW = Math.min(state.w * 0.68, 620);
+        const boxH = Math.min(state.h * 0.62, 410);
+        const bx = cx - boxW * 0.5;
+        const by = cy - boxH * 0.5;
+
+        ctx.strokeStyle = p.fgSoft;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(bx, by, boxW, boxH);
+        ctx.setLineDash([]);
+
+        // Corner brackets
+        const brk = 16;
+        ctx.strokeStyle = toxicWave.active ? p.primary : p.accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(bx, by + brk); ctx.lineTo(bx, by); ctx.lineTo(bx + brk, by);
+        ctx.moveTo(bx + boxW - brk, by); ctx.lineTo(bx + boxW, by); ctx.lineTo(bx + boxW, by + brk);
+        ctx.moveTo(bx, by + boxH - brk); ctx.lineTo(bx, by + boxH); ctx.lineTo(bx + brk, by + boxH);
+        ctx.moveTo(bx + boxW - brk, by + boxH); ctx.lineTo(bx + boxW, by + boxH); ctx.lineTo(bx + boxW, by + boxH - brk);
+        ctx.stroke();
+
+        // Toxic shockwave ring indicator
+        if (toxicWave.active) {
+          ctx.strokeStyle = p.primary;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(toxicWave.x * sx, toxicWave.y * sy, toxicWave.radius * sx, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Targeting reticles on live nutrient wells
+        ctx.font = '600 9px "JetBrains Mono", monospace';
+        nutrientWells.forEach((nw, idx) => {
+          const wx = nw.x * sx;
+          const wy = nw.y * sy;
+          const col = nw.species === 0 ? p.primary : p.accent;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(wx, wy, 10 + state.transient * 8, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(wx - 16, wy); ctx.lineTo(wx + 16, wy);
+          ctx.moveTo(wx, wy - 16); ctx.lineTo(wx, wy + 16);
+          ctx.stroke();
+          ctx.fillStyle = p.fg;
+          ctx.textAlign = 'left';
+          ctx.fillText(
+            `WELL_0${idx + 1} [${nw.species === 0 ? 'ACID' : 'PURP'}]`,
+            wx + 18,
+            wy + 3
+          );
+        });
+
+        ctx.fillStyle = p.fg;
+        ctx.textAlign = 'left';
+        ctx.fillText(
+          `FIG.02 — DUAL-SPECIES PHYSARUM // AGENTS: ${NUM_AGENTS} // SIM: ${simW}×${simH}`,
+          bx,
+          by - 10
+        );
+        ctx.fillStyle = toxicWave.active ? p.primary : p.fgSoft;
+        ctx.fillText(
+          toxicWave.active
+            ? 'STATUS: TOXIC_REPULSION_WAVE_ACTIVE'
+            : `STATUS: MYCELIAL_HOMEOSTASIS // COHESION ${state.similarity.toFixed(2)}`,
+          bx,
+          by + boxH + 16
+        );
+      }
+
+      // ============================================================
+      // 11. MAIN 60FPS ANIMATION LOOP
+      // ============================================================
+      function updateTelemetryUI() {
+        document.getElementById('tel-bpm').textContent = state.bpm;
+        document.getElementById('tel-sim').textContent = state.similarity.toFixed(2);
+        document.getElementById('tel-entropy').textContent = state.entropy.toFixed(2);
+        document.getElementById('tel-damp').textContent = state.dampening.toFixed(3);
+        document.getElementById('tel-beat').textContent = `${String(state.barCount).padStart(3, '0')}.${state.beatCount}`;
+        document.getElementById('tel-track').textContent = `TRK: "${TRACK_TITLES[state.trackIndex]}"`;
+
+        const statusEl = document.getElementById('tel-status');
+        if (state.shock > 0.2) {
+          statusEl.textContent = '▲ OUTLIER_SPIKE';
+          statusEl.className = 'text-[#C8FF00] font-bold';
+        } else {
+          statusEl.textContent = '● LOCKED';
+          statusEl.className = state.theme === 'dark' ? 'text-[#9D4EDD] font-bold' : 'text-[#7B2CBF] font-bold';
+        }
+
+        // Update mini FFT bars
+        document.getElementById('bar-sub').style.height = `${Math.round(state.sub * 100)}%`;
+        document.getElementById('bar-mid').style.height = `${Math.round(state.mid * 100)}%`;
+        document.getElementById('bar-high').style.height = `${Math.round(state.high * 100)}%`;
+        document.getElementById('num-sub').textContent = state.sub.toFixed(2);
+        document.getElementById('num-mid').textContent = state.mid.toFixed(2);
+        document.getElementById('num-high').textContent = state.high.toFixed(2);
+        document.getElementById('val-dampening').textContent = `LOG1P: ${state.dampening.toFixed(3)}`;
+      }
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+
+        const dt = Math.min(0.05, (now - state.lastTime) / 1000);
+        state.lastTime = now;
+
+        // FPS tracking
+        state.frameCount++;
+        state.fpsTimer += dt;
+        if (state.fpsTimer >= 0.5) {
+          state.fps = Math.round(state.frameCount / state.fpsTimer);
+          document.getElementById('hud-fps').textContent = state.fps;
+          state.frameCount = 0;
+          state.fpsTimer = 0;
+        }
+
+        if (!state.running) return;
+
+        state.time += dt;
+        updateSignal(dt);
+
+        const p = getPalette();
+        if (state.mode === 'telemetry') {
+          drawTelemetryDeck(p);
+        } else if (state.mode === 'physarum') {
+          drawPhysarumGlitch(p);
+        } else {
+          drawKandinskyRorschach(p);
+        }
+
+        updateTelemetryUI();
+      }
+
+      // ============================================================
+      // 12. EVENT LISTENERS & CONTROLS
+      // ============================================================
+      function setMode(mode) {
+        state.mode = mode;
+        document.querySelectorAll('.mode-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.mode === mode);
+        });
+        const labelMap = {
+          telemetry: 'TELEMETRY_DECK_01',
+          physarum: 'PHYSARUM_GLITCH_02',
+          editorial: 'ELECTRIC_INKBLOTS_03',
+        };
+        document.getElementById('hud-engine-name').textContent = labelMap[mode];
+        if (mode === 'physarum') {
+          initPhysarum();
+        } else if (mode === 'editorial') {
+          initInkblots();
+        }
+        pushLog('ENGINE_SWAP', { mode, active_species: mode === 'physarum' ? 2 : 1 });
+      }
+
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setMode(btn.dataset.mode));
+      });
+
+      document.getElementById('btn-shock').addEventListener('click', triggerShock);
+
+      document.getElementById('btn-play-pause').addEventListener('click', (e) => {
+        state.running = !state.running;
+        e.currentTarget.textContent = state.running ? 'PAUSE STREAM' : 'RESUME STREAM';
+        pushLog('STREAM_STATE', { running: state.running });
+      });
+
+      document.getElementById('btn-mic').addEventListener('click', toggleMic);
+
+      document.getElementById('btn-theme').addEventListener('click', () => {
+        const html = document.documentElement;
+        if (state.theme === 'dark') {
+          state.theme = 'light';
+          html.classList.remove('dark');
+          html.classList.add('light');
+        } else {
+          state.theme = 'dark';
+          html.classList.remove('light');
+          html.classList.add('dark');
+        }
+        pushLog('THEME_SWAP', { theme: state.theme });
+      });
+
+      document.getElementById('btn-drawer-toggle').addEventListener('click', () => {
+        state.drawerOpen = !state.drawerOpen;
+        const drawer = document.getElementById('control-drawer');
+        drawer.style.transform = state.drawerOpen ? 'translateX(0)' : 'translateX(100%)';
+      });
+
+      document.getElementById('btn-snapshot').addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.download = `reactor-${state.mode}-${Date.now()}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('PNG SNAPSHOT EXPORTED');
+      });
+
+      // Sliders
+      document.getElementById('slider-bpm').addEventListener('input', (e) => {
+        state.bpm = parseInt(e.target.value, 10);
+        document.getElementById('val-bpm').textContent = state.bpm;
+      });
+      document.getElementById('slider-chaos').addEventListener('input', (e) => {
+        state.chaosBase = parseInt(e.target.value, 10) / 100;
+        document.getElementById('val-chaos').textContent = state.chaosBase.toFixed(2);
+      });
+      document.getElementById('slider-sim').addEventListener('input', (e) => {
+        state.simBase = parseInt(e.target.value, 10) / 100;
+        document.getElementById('val-sim').textContent = state.simBase.toFixed(2);
+      });
+
+      // Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          triggerShock();
+        } else if (e.key === '1') {
+          setMode('telemetry');
+        } else if (e.key === '2') {
+          setMode('physarum');
+        } else if (e.key === '3') {
+          setMode('editorial');
+        }
+      });
+
+      // ============================================================
+      // 12. BOOT
+      // ============================================================
+      resize();
+      pushLog('SYSTEM_BOOT', { engines: 3, theme: state.theme });
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
